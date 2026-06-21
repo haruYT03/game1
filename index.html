@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>いまここチュート</title>
+<style>
+  :root {
+    --bg: #14151a;
+    --panel: #1d1f27;
+    --panel-2: #242732;
+    --line: #2e313d;
+    --text: #e7e9ee;
+    --muted: #8b8f9c;
+    --accent: #5e8bff;
+    --accent-soft: #2a3a5e;
+    --done: #4b9e6a;
+    --warn: #e0a44a;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 18px 14px 60px;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  h1 {
+    font-size: 17px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: .02em;
+  }
+  .clock {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .tagline {
+    color: var(--muted);
+    font-size: 11.5px;
+    margin: 0 0 16px;
+  }
+
+  /* now-running panel */
+  .now {
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 18px;
+    text-align: center;
+  }
+  .now.idle { color: var(--muted); }
+  .now .label { font-size: 11px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+  .now .name { font-size: 16px; font-weight: 600; margin: 6px 0 8px; word-break: break-word; }
+  .now .time {
+    font-size: 44px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    margin: 2px 0;
+  }
+  .now .time.over { color: var(--warn); }
+  .now .finish { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .now .controls { margin-top: 14px; display: flex; gap: 8px; justify-content: center; }
+
+  /* buttons */
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: none;
+    border-radius: 9px;
+    padding: 9px 14px;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    transition: background .12s, opacity .12s;
+  }
+  button:hover { background: #2c2f3b; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #4f7ef0; }
+  button.ghost { background: transparent; }
+  button:disabled { opacity: .4; cursor: default; }
+
+  /* add row */
+  .add {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .add input[type=text] {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--text);
+    padding: 9px 11px;
+    font: inherit;
+  }
+  .add input[type=number] {
+    width: 64px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--text);
+    padding: 9px 8px;
+    font: inherit;
+    text-align: right;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  .quick { display: flex; gap: 6px; flex-wrap: wrap; margin: -6px 0 18px; }
+  .quick button { padding: 4px 10px; font-size: 12px; color: var(--muted); border-radius: 20px; }
+
+  /* timeline */
+  ul.timeline { list-style: none; padding: 0; margin: 0; }
+  li.task {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  li.task.active { border-color: var(--accent); background: var(--accent-soft); }
+  li.task.done { opacity: .5; }
+  li.task.done .name { text-decoration: line-through; }
+  .t-times {
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    color: var(--muted);
+    width: 92px;
+    flex: 0 0 auto;
+    line-height: 1.35;
+  }
+  .t-times b { color: var(--text); font-weight: 600; }
+  .t-main { flex: 1 1 auto; min-width: 0; }
+  .t-name { font-size: 14.5px; word-break: break-word; }
+  .t-dur { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .t-actions { display: flex; gap: 4px; flex: 0 0 auto; }
+  .t-actions button { padding: 6px 10px; font-size: 12.5px; }
+  .icon-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    padding: 4px 6px;
+    font-size: 14px;
+    border-radius: 6px;
+  }
+  .icon-btn:hover { background: rgba(255,255,255,.06); color: var(--text); }
+
+  .summary {
+    margin-top: 16px;
+    color: var(--muted);
+    font-size: 12.5px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 28px 10px;
+    line-height: 1.7;
+  }
+  .footer {
+    margin-top: 24px;
+    text-align: center;
+  }
+  .footer button { font-size: 12px; color: var(--muted); background: transparent; border: none; }
+  .footer button:hover { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>いまここチュート</h1>
+    <span class="clock" id="clock">--:--</span>
+  </header>
+  <p class="tagline">続けなくていい。使いたいときだけ、いまの数時間を並べる道具。</p>
+
+  <div class="now idle" id="nowPanel">
+    <div class="label">いま実行中</div>
+    <div class="name" id="nowName">まだ何も走ってないよ</div>
+    <div class="time" id="nowTime">--:--</div>
+    <div class="finish" id="nowFinish"></div>
+    <div class="controls" id="nowControls" style="display:none">
+      <button class="ghost" id="btnStop">やめる</button>
+      <button class="primary" id="btnDone">完了</button>
+    </div>
+  </div>
+
+  <form class="add" id="addForm" autocomplete="off">
+    <input type="text" id="taskName" placeholder="いまからやること" maxlength="80" required>
+    <input type="number" id="taskDur" placeholder="分" min="1" max="600" required>
+    <button type="submit" class="primary">+</button>
+  </form>
+  <div class="quick" id="quickDur"></div>
+
+  <ul class="timeline" id="timeline"></ul>
+  <div class="empty" id="empty">
+    上の欄に「やること」と「分」を入れて足していくと、<br>
+    終わる時刻つきでここに並びます。<br>
+    上から ▶ を押すだけ。
+  </div>
+
+  <div class="summary" id="summary" style="display:none">
+    <span id="sumCount"></span>
+    <span id="sumFinish"></span>
+  </div>
+
+  <div class="footer">
+    <button id="btnClearDone">完了済みを消す</button>
+    <button id="btnClearAll">ぜんぶ消す</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const STORE_KEY = "imakoko-tute-v1";
+
+  /* state: tasks = [{id, name, dur(min), done, started(ts|null), actualStart}] */
+  let state = load();
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return { tasks: [], runningId: null, runningStart: null };
+  }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  const $ = (id) => document.getElementById(id);
+  const pad = (n) => String(n).padStart(2, "0");
+  const fmtClock = (d) => pad(d.getHours()) + ":" + pad(d.getMinutes());
+  function fmtDur(min) {
+    if (min < 60) return min + "分";
+    const h = Math.floor(min / 60), m = min % 60;
+    return m ? h + "時間" + m + "分" : h + "時間";
+  }
+  function fmtCount(sec) {
+    const neg = sec < 0;
+    sec = Math.abs(sec);
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return (neg ? "+" : "") + pad(m) + ":" + pad(s);
+  }
+
+  /* ---- schedule: compute planned start/end for each task ---- */
+  function schedule() {
+    const now = Date.now();
+    let cursor = now;
+    const running = state.tasks.find(t => t.id === state.runningId);
+    if (running && state.runningStart) {
+      // running task anchors the timeline at its actual start
+      cursor = state.runningStart;
+    }
+    const rows = state.tasks.map(t => {
+      if (t.done) return { task: t, start: null, end: null };
+      const start = cursor;
+      const end = start + t.dur * 60000;
+      cursor = end;
+      return { task: t, start, end };
+    });
+    return rows;
+  }
+
+  /* ---- actions ---- */
+  function addTask(name, dur) {
+    state.tasks.push({ id: uid(), name, dur, done: false });
+    save(); render();
+  }
+  function removeTask(id) {
+    state.tasks = state.tasks.filter(t => t.id !== id);
+    if (state.runningId === id) { state.runningId = null; state.runningStart = null; }
+    save(); render();
+  }
+  function move(id, dir) {
+    const i = state.tasks.findIndex(t => t.id === id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= state.tasks.length) return;
+    const [it] = state.tasks.splice(i, 1);
+    state.tasks.splice(j, 0, it);
+    save(); render();
+  }
+  function startTask(id) {
+    state.runningId = id;
+    state.runningStart = Date.now();
+    save(); render();
+  }
+  function stopTask() {
+    state.runningId = null;
+    state.runningStart = null;
+    save(); render();
+  }
+  function doneRunning() {
+    const t = state.tasks.find(t => t.id === state.runningId);
+    if (t) t.done = true;
+    state.runningId = null;
+    state.runningStart = null;
+    save(); render();
+  }
+  function clearDone() {
+    state.tasks = state.tasks.filter(t => !t.done);
+    save(); render();
+  }
+  function clearAll() {
+    if (!confirm("ぜんぶ消していい？")) return;
+    state = { tasks: [], runningId: null, runningStart: null };
+    save(); render();
+  }
+
+  /* ---- render ---- */
+  function render() {
+    const rows = schedule();
+    const tl = $("timeline");
+    tl.innerHTML = "";
+    const running = state.tasks.find(t => t.id === state.runningId);
+    const firstPendingId = state.tasks.find(t => !t.done && t.id !== state.runningId)?.id;
+
+    rows.forEach(({ task, start, end }) => {
+      const li = document.createElement("li");
+      li.className = "task" + (task.done ? " done" : "") + (task.id === state.runningId ? " active" : "");
+
+      const times = document.createElement("div");
+      times.className = "t-times";
+      if (task.done) {
+        times.innerHTML = "<span>済</span>";
+      } else {
+        times.innerHTML = "<b>" + fmtClock(new Date(start)) + "</b><br>↓ " + fmtClock(new Date(end));
+      }
+      li.appendChild(times);
+
+      const main = document.createElement("div");
+      main.className = "t-main";
+      const nm = document.createElement("div");
+      nm.className = "t-name name";
+      nm.textContent = task.name;
+      const du = document.createElement("div");
+      du.className = "t-dur";
+      du.textContent = fmtDur(task.dur);
+      main.appendChild(nm); main.appendChild(du);
+      li.appendChild(main);
+
+      const act = document.createElement("div");
+      act.className = "t-actions";
+      if (!task.done && task.id !== state.runningId) {
+        const up = mkIcon("↑", () => move(task.id, -1));
+        const down = mkIcon("↓", () => move(task.id, 1));
+        const del = mkIcon("✕", () => removeTask(task.id));
+        const run = document.createElement("button");
+        run.className = "primary";
+        run.textContent = "▶";
+        run.title = "これを始める";
+        run.onclick = () => startTask(task.id);
+        act.appendChild(up); act.appendChild(down); act.appendChild(run); act.appendChild(del);
+      } else if (task.done) {
+        act.appendChild(mkIcon("↺", () => { task.done = false; save(); render(); }));
+        act.appendChild(mkIcon("✕", () => removeTask(task.id)));
+      }
+      li.appendChild(act);
+      tl.appendChild(li);
+    });
+
+    $("empty").style.display = state.tasks.length ? "none" : "block";
+
+    // summary
+    const pending = state.tasks.filter(t => !t.done);
+    const sum = $("summary");
+    if (pending.length || running) {
+      sum.style.display = "flex";
+      const totalMin = pending.reduce((a, t) => a + t.dur, 0);
+      $("sumCount").textContent = "残り " + pending.length + "件 / " + fmtDur(totalMin || 0);
+      const lastEnd = rows.filter(r => r.end).map(r => r.end).pop();
+      $("sumFinish").textContent = lastEnd ? "ぜんぶ終わる: " + fmtClock(new Date(lastEnd)) : "";
+    } else {
+      sum.style.display = "none";
+    }
+
+    renderNow();
+  }
+
+  function mkIcon(label, fn) {
+    const b = document.createElement("button");
+    b.className = "icon-btn";
+    b.textContent = label;
+    b.onclick = fn;
+    return b;
+  }
+
+  function renderNow() {
+    const panel = $("nowPanel");
+    const running = state.tasks.find(t => t.id === state.runningId);
+    if (!running || !state.runningStart) {
+      panel.classList.add("idle");
+      $("nowName").textContent = "まだ何も走ってないよ";
+      $("nowTime").textContent = "--:--";
+      $("nowTime").classList.remove("over");
+      $("nowFinish").textContent = "";
+      $("nowControls").style.display = "none";
+      return;
+    }
+    panel.classList.remove("idle");
+    $("nowName").textContent = running.name;
+    $("nowControls").style.display = "flex";
+    const endTs = state.runningStart + running.dur * 60000;
+    $("nowFinish").textContent = "終了予定 " + fmtClock(new Date(endTs));
+    tickNow();
+  }
+
+  function tickNow() {
+    const running = state.tasks.find(t => t.id === state.runningId);
+    if (!running || !state.runningStart) return;
+    const endTs = state.runningStart + running.dur * 60000;
+    const remainSec = Math.round((endTs - Date.now()) / 1000);
+    const el = $("nowTime");
+    el.textContent = fmtCount(remainSec);
+    el.classList.toggle("over", remainSec < 0);
+  }
+
+  /* ---- clock + ticking ---- */
+  function everySecond() {
+    $("clock").textContent = fmtClock(new Date());
+    tickNow();
+  }
+  // re-render the timeline each minute so planned times track the moving "now"
+  let lastMinute = new Date().getMinutes();
+  function maybeRerenderOnMinute() {
+    const m = new Date().getMinutes();
+    if (m !== lastMinute) { lastMinute = m; if (!state.runningId) render(); }
+  }
+
+  /* ---- wire up ---- */
+  $("addForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("taskName").value.trim();
+    const dur = parseInt($("taskDur").value, 10);
+    if (!name || !dur || dur < 1) return;
+    addTask(name, dur);
+    $("taskName").value = "";
+    $("taskDur").value = "";
+    $("taskName").focus();
+  });
+
+  const QUICK = [5, 10, 15, 20, 25, 30, 45, 60];
+  const qd = $("quickDur");
+  QUICK.forEach(m => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = m + "分";
+    b.onclick = () => { $("taskDur").value = m; $("taskName").focus(); };
+    qd.appendChild(b);
+  });
+
+  $("btnStop").onclick = stopTask;
+  $("btnDone").onclick = doneRunning;
+  $("btnClearDone").onclick = clearDone;
+  $("btnClearAll").onclick = clearAll;
+
+  render();
+  everySecond();
+  setInterval(() => { everySecond(); maybeRerenderOnMinute(); }, 1000);
+})();
+</script>
+</body>
+</html>
